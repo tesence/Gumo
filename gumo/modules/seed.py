@@ -122,7 +122,7 @@ class BFRandomizer(commands.Cog, name="Blind Forest Randomizer"):
                                                    goal_mode=goal_mode, spawn=spawn, variations=variations,
                                                    item_pool=item_pool, relic_count=relic_count)
         seed_buffer = io.BytesIO(bytes(seed_data['seed_file_content'], encoding="utf8"))
-        seed_file = discord.File(seed_buffer, filename='randomizer.dat')
+        seed_file = discord.File(seed_buffer, filename='randomizer.bfr')
         message = f"`{seed_data['seed_header']}`" \
                   f"\n**Spoiler**: [link]({seed_data['spoiler_url']})"
         if seed_data['map_url']:

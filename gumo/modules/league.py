@@ -369,7 +369,7 @@ class RandomizerLeague(commands.Cog, name="Randomizer League"):
         """
         await interaction.response.defer(ephemeral=True)
         seed_buffer = io.BytesIO(bytes(self._seed_data['seed_file_content'], encoding="utf8"))
-        seed_file = discord.File(seed_buffer, filename='randomizer.dat')
+        seed_file = discord.File(seed_buffer, filename='randomizer.bfr')
         return await interaction.followup.send(content=f"`{self._seed_data['seed_header']}`", files=[seed_file])
 
     async def _league_seed(self):
