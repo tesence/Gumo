@@ -126,9 +126,10 @@ async def should_extend_week(date):
     next_week_start_date = get_week_start_date(date + timedelta(days=7))
     async with asqlite.connect(DB_FILE) as connection:
         query = "SELECT value FROM league_settings WHERE date = ? AND name = 'seed_name';"
+        # Query the seed name of the current week
         row = await _wrap_query(connection.fetchone, query, current_week_start_date)
-        current_seed_name = row[0] if row is not None \
-                            else str(random.Random(current_week_start_date).randint(1, 10**9))
+        current_seed_name = row[0] if row is not None else str(random.Random(current_week_start_date).randint(1, 10**9))
+        # Query the seed name of the next week
         row = await _wrap_query(connection.fetchone, query, next_week_start_date)
         next_seed_name = row[0] if row is not None else None
         logger.debug("Comparing current and next seed name to tell if the week should be extended (%s == %s)",
@@ -163,13 +164,13 @@ class RandomizerLeague(commands.Cog, name="Randomizer League"):
         """Build a reminder text, mentioning runners who have not submitted yet, if there is any.
 
         Args:
-            date (str): Friday of the given date's week in YYYY-MM-DD format
+            date (datetime): Current date and time in Eastern timezone
 
         Returns:
             str: A formatted list of mentions for each runners who have not submitted yet, if there is any. None
             otherwise
         """
-        week_start_date = get_week_start_date(date)
+        week_start_date = get_week_start_date(date - timedelta(days=7)) if await should_extend_week(date - timedelta(days=7)) else get_week_start_date(date)
         deadline = (datetime.now(EASTERN_TZ) + timedelta(days=1)).replace(hour=21, minute=0, second=0)
         timestamp = int(deadline.timestamp())
 
@@ -189,6 +190,24 @@ class RandomizerLeague(commands.Cog, name="Randomizer League"):
         reminder += f"Remaining players: {', '.join(missing_members)}\n"
         reminder += f"### You have time to submit until <t:{timestamp}:f>"
         return reminder
+
+    async def _auto_dnf(self, date):
+        """Auto DNF runners who haven't submitted yet.
+
+        Args:
+            date (datetime): Current date and time in Eastern timezone
+        """
+        # Check if the week should be extended, if so, skip auto DNF
+        if await should_extend_week(date):
+            logger.info("Week %s is extended, skipping auto DNF", get_week_start_date(date))
+            return
+
+        # If previous week was extended, DNF runners who haven't submitted yet for the previous week
+        # Else, DNF runners who haven't submitted yet for the current week
+        week_start_date = get_week_start_date(date - timedelta(days=7)) if await should_extend_week(date - timedelta(days=7)) else get_week_start_date(date)
+        missing_runners = await self.spreadsheet_manager.get_missing_runners(week_start_date)
+        missing_submissions = [[week_start_date, "n/a", runner, "DNF", "n/a"] for runner in missing_runners]            
+        await self.submit(*missing_submissions)
 
     # @tasks.loop(hours=1)
     @tasks.loop(time=time(hour=21, minute=0, second=0, tzinfo=EASTERN_TZ), reconnect=True)
@@ -224,11 +243,8 @@ class RandomizerLeague(commands.Cog, name="Randomizer League"):
 
         await self._refresh_cached_data()
 
-        if await should_extend_week(date - timedelta(hours=1)):
-            return
-
         await self.ready.wait()
-        await self.spreadsheet_manager.auto_dnf(get_week_start_date(date - timedelta(hours=1)))
+        await self._auto_dnf(date - timedelta(hours=1))
 
     async def _refresh_cached_data(self):
         """Refresh all the cached data:

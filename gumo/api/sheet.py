@@ -102,14 +102,3 @@ class SpreadsheetManager:
         missing_runners = list(set(runners) ^ set(submission['Runner'] for submission in submissions))
         logger.info("Runners who have not submitted yet for week %s: %s", week_start_date, missing_runners)
         return missing_runners
-
-    async def auto_dnf(self, week_start_date):
-        """Declare runners who have not submitted yet forfeited.
-
-        Args:
-            week_start_date (str): FString in YYYY-MM-DD format
-        """
-        missing_runners = await self.get_missing_runners(week_start_date)
-        missing_submissions = [[week_start_date, "n/a", runner, "DNF", "n/a"] for runner in missing_runners]
-        logger.info("Submitting missing submissions for week %s: %s", week_start_date, missing_submissions)
-        await self.submit(*missing_submissions)
