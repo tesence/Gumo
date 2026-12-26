@@ -364,7 +364,7 @@ class RandomizerLeague(commands.Cog, name="Randomizer League"):
         await interaction.response.defer(ephemeral=True)
 
         date = datetime.now(EASTERN_TZ)
-        week_start_date = get_week_start_date(date)
+        week_start_date = get_week_start_date(date - timedelta(days=7)) if await should_extend_week(date - timedelta(days=7)) else get_week_start_date(date)
         timer = "DNF" if timer == "DNF" else "{:02}:{:02}:{:02}.{:03}".format(*timer)
 
         submissions = await self.spreadsheet_manager.get_submissions(week_start_date)
